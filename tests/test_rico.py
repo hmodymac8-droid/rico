@@ -185,6 +185,37 @@ class TestCaptureAndSwitch(FakeHome):
         engine.finish(notify=False)
         self.assertTrue(self.exists("entered"))
 
+    def test_home_path_follows_the_user(self):
+        self.kde_setup("Dark")
+        wall = self.write("Pictures/wall.jpg", "jpg")
+        self.write(".config/mybar/config.json", f'{{"wallpaper": "{wall}", "other": "{self.home}2/x"}}')
+        self.write(".config/mybar/run.log", "secret log")
+        self.write(".config/mybar/config.json.bak-1", "old")
+        rico("save", "Dark", "--add", "~/.config/mybar")
+        with archive.open_read(library.find("dark").path) as tf:
+            names, texts = [], {}
+            for m in tf:
+                names.append(m.name)
+                if m.name.endswith("config.json"):
+                    texts[m.name] = tf.extractfile(m).read().decode()
+        self.assertNotIn(str(self.home) + "/", "".join(texts.values()), "the home path is not stored")
+        self.assertIn(f"{self.home}2/x", "".join(texts.values()), "a different folder that only starts the same is kept")
+        self.assertFalse([n for n in names if n.endswith(".log") or ".bak" in n], "logs and backups stay out")
+        # same user: nothing to change
+        pl = engine.plan("dark", check_packages=False)
+        self.assertNotIn(".config/mybar", pl.changed)
+        engine.discard_pending(pl.desk)
+        # another user, another home folder
+        export = self.tmp / "dark.rice"
+        library.export(library.find("dark"), export)
+        os.environ["HOME"] = str(self.tmp / "friend")
+        (self.tmp / "friend").mkdir()
+        rico("import", str(export))
+        code, out = rico("switch", "dark", "--yes")
+        self.assertEqual(code, 0, out)
+        cfg = (self.tmp / "friend/.config/mybar/config.json").read_text()
+        self.assertIn(str(self.tmp / "friend") + "/Pictures/wall.jpg", cfg)
+
     def test_dry_run_changes_nothing(self):
         self.kde_setup("Dark")
         rico("save", "Dark")

@@ -122,7 +122,7 @@ class KDE(Desktop):
 
     def skip(self, rel: str) -> bool:
         name = rel.rsplit("/", 1)[-1]
-        return ((rel.startswith(".config/autostart/") or rel.startswith(".config/plasma-workspace/env/"))
+        return super().skip(rel) or ((rel.startswith(".config/autostart/") or rel.startswith(".config/plasma-workspace/env/"))
                 and name.startswith("rico-"))
 
     # ------------------------------------------------------------------------------------------------ capture

@@ -2,7 +2,9 @@
 importing, exporting and deleting rices."""
 from __future__ import annotations
 
+import io
 import os
+import re
 import shutil
 import tarfile
 from dataclasses import dataclass
@@ -143,31 +145,71 @@ def capture(desk: Desktop, name: str, *, rice_id: str | None = None, extras: lis
                 tf.add(str(shot), arcname="screenshots/desktop.png")
             for u in replace + add:
                 tf.inodes = {}          # hard links only within one unit: units can be unpacked on their own
-                tf.add(str(h / u), arcname=f"files/{u}", recursive=True, filter=_capture_filter(desk, h))
+                _add_unit(tf, h, u, desk)
     finally:
         if shot:
             shot.unlink(missing_ok=True)
     return Rice(dest, m)
 
 
-def _capture_filter(desk: Desktop, h: Path):
-    hs = str(h)
+HOME_MARK = b"@RICO_HOME@"
+TEXT_MAX = 4 * 1024 * 1024
 
-    def f(info: tarfile.TarInfo):
-        rel = info.name[len("files/"):]
+
+def mark_home(data: bytes, hs: str) -> bytes:
+    """Replace the home folder's path (/home/you) in a text file with a placeholder; put back by unmark_home when the
+    rice is applied, as the home folder of whoever uses it. Binary files are left alone."""
+    hb = hs.encode()
+    if hb not in data:
+        return data
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data
+    return re.sub(re.escape(hb) + rb"(?=[/\"'\s,;:)\]}<>]|$)", HOME_MARK, data)
+
+
+def _add_unit(tf: tarfile.TarFile, h: Path, unit: str, desk: Desktop) -> None:
+    hs = str(h)
+    root = h / unit
+    if desk.skip(unit):
+        return
+    paths = [root]
+    if root.is_dir() and not root.is_symlink():
+        for dirpath, dirnames, filenames in os.walk(root):
+            reldir = os.path.relpath(dirpath, hs)
+            dirnames[:] = sorted(d for d in dirnames if not desk.skip(f"{reldir}/{d}"))
+            paths += [Path(dirpath) / n for n in sorted(dirnames + filenames)]
+    for p in paths:
+        rel = p.relative_to(h).as_posix()
         if desk.skip(rel):
-            return None
-        if not (info.isreg() or info.isdir() or info.issym() or info.islnk()):
-            return None
+            continue
+        try:
+            info = tf.gettarinfo(str(p), arcname=f"files/{rel}")
+        except OSError:
+            continue                                            # vanished while saving
+        if info is None or not (info.isreg() or info.isdir() or info.issym() or info.islnk()):
+            continue                                            # sockets, fifos, devices
         if info.issym() and info.linkname.startswith(hs + "/"):
             # Absolute links into the home folder (/home/you/...) would break for another user or on another machine:
             # store them relative to the link's own folder.
-            target = info.linkname[len(hs) + 1:]
-            info.linkname = os.path.relpath(target, os.path.dirname(rel) or ".")
+            info.linkname = os.path.relpath(info.linkname[len(hs) + 1:], os.path.dirname(rel) or ".")
         info.uid = info.gid = 0
         info.uname = info.gname = ""
-        return info
-    return f
+        if not info.isreg():
+            tf.addfile(info)
+            continue
+        try:
+            if info.size <= TEXT_MAX:
+                data = p.read_bytes()
+                marked = mark_home(data, hs)
+                info.size = len(marked)
+                tf.addfile(info, io.BytesIO(marked))
+            else:
+                with open(p, "rb") as f:
+                    tf.addfile(info, f)
+        except OSError:
+            continue
 
 
 def _old_hooks(base: dict, path: Path) -> dict:

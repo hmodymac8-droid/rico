@@ -109,6 +109,7 @@ def plan(ref: str | library.Rice, *, check_packages: bool = True) -> Plan:
     sigs = rice.m.get("sigs") or {}
     quick_same = {u for u in new_units if sigs.get(u) and sigs[u] == signature(h, u, desk.skip)}
     extract(rice.path, staged, units=set(new_units) - quick_same)       # unchanged parts aren't unpacked at all
+    unmark_home(staged / "files", h)
     m = manifest.loads((staged / "rice.toml").read_text())
     if m["rice"]["id"] != rice.id:
         raise RicoError("The rice changed while it was being read; try again.")
@@ -149,6 +150,28 @@ def plan(ref: str | library.Rice, *, check_packages: bool = True) -> Plan:
     if cur and cur.m["hooks"]["exit"]:
         pl.hooks["exit"] = _read_member(cur, cur.m["hooks"]["exit"])
     return pl
+
+
+def unmark_home(root: Path, h: Path) -> None:
+    """Put this home folder's path where the rice has the placeholder (see library.mark_home). Keeps file times, so
+    an unchanged file still compares equal."""
+    hb = str(h).encode()
+    for dirpath, _dirs, files in os.walk(root):
+        for n in files:
+            p = os.path.join(dirpath, n)
+            try:
+                st = os.lstat(p)
+                if not os.path.isfile(p) or os.path.islink(p) or st.st_size > library.TEXT_MAX:
+                    continue
+                with open(p, "rb") as f:
+                    data = f.read()
+                if library.HOME_MARK not in data:
+                    continue
+                with open(p, "wb") as f:
+                    f.write(data.replace(library.HOME_MARK, hb))
+                os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+            except OSError:
+                continue
 
 
 def aside_candidates(desk: Desktop, cur: library.Rice | None, new: library.Rice) -> list[str]:

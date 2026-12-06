@@ -1,7 +1,17 @@
 """The interface every desktop adapter implements."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
+
+# Leftovers that don't make up a look and may hold private details: logs, backup copies, caches, editor files.
+_JUNK_NAME = re.compile(r"(\.(log|swp|swo|tmp|part|old|orig|rej|pyc)$|\.bak($|[-._])|~$|^#.*#$)")
+_JUNK_DIR = {"cache", "Cache", "caches", ".cache", "CachedData", "GPUCache", "__pycache__", "logs", "log"}
+
+
+def is_junk(rel: str) -> bool:
+    parts = rel.split("/")
+    return bool(_JUNK_NAME.search(parts[-1])) or any(p in _JUNK_DIR for p in parts[2:])
 
 
 class Desktop:
@@ -37,7 +47,7 @@ class Desktop:
 
     def skip(self, rel: str) -> bool:
         """True for files inside captured folders that must never go into a rice (caches, Rico's own files...)."""
-        return False
+        return is_junk(rel)
 
     def install_login_hook(self, command: list[str]) -> Path | None:
         """Make `command` run at the next login, before the desktop starts. Returns the hook file."""

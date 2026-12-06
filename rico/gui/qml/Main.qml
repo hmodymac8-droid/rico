@@ -34,6 +34,7 @@ ApplicationWindow {
         function onSaved(name) { message.show("Saved", name + " is saved. You can come back to it any time.") }
         function onInfo(text) { message.show("Rico", text) }
         function onError(text) { message.show("Something needs your attention", text) }
+        function onImportConflict(url, name) { replaceDialog.url = url; replaceDialog.name = name; replaceDialog.open() }
         function onHideWindow() { root.hide() }
         function onShowWindow() { root.show(); root.raise(); root.requestActivate() }
     }
@@ -613,6 +614,24 @@ ApplicationWindow {
     }
 
     Dialog {
+        id: replaceDialog
+        property string url
+        property string name
+        title: "Replace " + name + "?"
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(root.width - 80, 460)
+        standardButtons: Dialog.Yes | Dialog.Cancel
+        Label {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: "You already have a rice called " + replaceDialog.name + ". Replace yours with the one from this file? " +
+                  "If it's the one you're using, your desktop stays as it is until you switch."
+        }
+        onAccepted: rico.importRice(url, true)
+    }
+
+    Dialog {
         id: message
         modal: true
         anchors.centerIn: Overlay.overlay
@@ -661,7 +680,7 @@ ApplicationWindow {
         id: importDialog
         title: "Add a rice file"
         nameFilters: ["Rice files (*.rice)"]
-        onAccepted: rico.importRice(selectedFile.toString())
+        onAccepted: rico.importRice(selectedFile.toString(), false)
     }
 
     FileDialog {

@@ -64,6 +64,7 @@ class Backend(QObject):
     saved = Signal(str)
     info = Signal(str)
     error = Signal(str)
+    importConflict = Signal(str, str)
     hideWindow = Signal()
     showWindow = Signal()
     _call = Signal(object)                      # run a function on the GUI thread
@@ -354,10 +355,19 @@ class Backend(QObject):
         except (RicoError, OSError) as e:
             self.error.emit(str(e))
 
-    @Slot(str)
-    def importRice(self, url: str) -> None:
+    @Slot(str, bool)
+    def importRice(self, url: str, replace: bool = False) -> None:
         src = Path(QUrl(url).toLocalFile())
-        self._work("Checking the rice file…", lambda: library.import_file(src).name,
+        if not replace:
+            try:
+                r = library.load(src)
+                if (library.rices_dir() / f"{r.id}.rice").exists():
+                    self.importConflict.emit(url, r.name)
+                    return
+            except RicoError as e:
+                self.error.emit(str(e))
+                return
+        self._work("Checking the rice file…", lambda: library.import_file(src, replace=replace).name,
                    lambda n: self.info.emit(f"Added {n}. Look at its details before switching to it."))
 
     @Slot(str)

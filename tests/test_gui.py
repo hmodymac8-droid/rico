@@ -72,6 +72,23 @@ class TestBackend(FakeHome):
         b.dropPreview()
         self.assertFalse(engine.pending_dir().exists())
 
+    def test_import_asks_before_replacing(self):
+        from rico import library
+        from PySide6.QtCore import QUrl
+        from rico.gui.app import Backend
+        self.kde_setup("Dark")
+        rico("save", "Dark")
+        f = self.tmp / "dark.rice"
+        library.export(library.find("dark"), f)
+        b = Backend()
+        asked = []
+        b.importConflict.connect(lambda url, name: asked.append(name))
+        b.importRice(QUrl.fromLocalFile(str(f)).toString(), False)
+        self.assertEqual(asked, ["Dark"])
+        b.importRice(QUrl.fromLocalFile(str(f)).toString(), True)
+        (msg,) = self.wait_for(b.info)
+        self.assertIn("Added Dark", msg)
+
     def test_errors_are_plain(self):
         from rico.gui.app import Backend
         b = Backend()
