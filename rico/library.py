@@ -11,8 +11,8 @@ from pathlib import Path
 from . import manifest
 from .archive import add_bytes, open_write, read_manifest_text
 from .desktops import Desktop
-from .util import (RicoError, drop_nested, home, human_size, now_text, rel_unit, rices_dir, run, slugify, stamp,
-                   tree_size)
+from .util import (RicoError, drop_nested, home, human_size, now_text, rel_unit, rices_dir, run, signature, slugify,
+                   stamp, tree_size)
 
 KEEP_AUTO = 5           # automatic backups kept; older ones are deleted (snapshots keep their own history)
 
@@ -110,6 +110,7 @@ def capture(desk: Desktop, name: str, *, rice_id: str | None = None, extras: lis
     m["target"]["made_with"] = desk.version()
     m["files"]["replace"], m["files"]["add"] = replace, add
     m["files"]["size"] = sum(tree_size(h / u) for u in replace + add)
+    m["sigs"] = {u: signature(h, u, desk.skip) for u in replace + add}
 
     hook_texts = {}
     for which in ("enter", "exit"):
@@ -129,8 +130,7 @@ def capture(desk: Desktop, name: str, *, rice_id: str | None = None, extras: lis
     try:
         with open_write(dest) as tf:
             add_bytes(tf, "rice.toml", manifest.dumps(m).encode())
-            for u in replace + add:
-                tf.add(str(h / u), arcname=f"files/{u}", recursive=True, filter=_capture_filter(desk, h))
+            # order matters: small things first, then units in manifest order (see archive.extract)
             for which, rel in m["hooks"].items():
                 if not rel:
                     continue
@@ -140,6 +140,9 @@ def capture(desk: Desktop, name: str, *, rice_id: str | None = None, extras: lis
                 add_bytes(tf, rel, data, 0o755)
             if shot:
                 tf.add(str(shot), arcname="screenshots/desktop.png")
+            for u in replace + add:
+                tf.inodes = {}          # hard links only within one unit: units can be unpacked on their own
+                tf.add(str(h / u), arcname=f"files/{u}", recursive=True, filter=_capture_filter(desk, h))
     finally:
         if shot:
             shot.unlink(missing_ok=True)

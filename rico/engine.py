@@ -19,7 +19,8 @@ from pathlib import Path
 from . import library, manifest, snapshots
 from .archive import extract
 from .desktops import Desktop, by_id, detect
-from .util import RicoError, home, move, now_text, read_json, remove, run, state_dir, stamp, write_json
+from .util import (RicoError, home, move, now_text, read_json, remove, run, signature, state_dir, stamp,
+                   write_json)
 
 DONE_KEEP = 5
 
@@ -103,18 +104,22 @@ def plan(ref: str | library.Rice, *, check_packages: bool = True) -> Plan:
         raise RicoError("A switch was interrupted while it was being applied. Run 'rico status' to see what to do.")
     discard_pending(desk)
     staged = pending_dir() / "rice"
-    extract(rice.path, staged)
+    h = home()
+    new_units = rice.units
+    sigs = rice.m.get("sigs") or {}
+    quick_same = {u for u in new_units if sigs.get(u) and sigs[u] == signature(h, u, desk.skip)}
+    extract(rice.path, staged, units=set(new_units) - quick_same)       # unchanged parts aren't unpacked at all
     m = manifest.loads((staged / "rice.toml").read_text())
     if m["rice"]["id"] != rice.id:
         raise RicoError("The rice changed while it was being read; try again.")
 
     cur = current()
     pl = Plan(rice, desk, cur, staged, relogin=desk.running())
-    h = home()
-    new_units = rice.units
     for u in new_units:
         src, dst = staged / "files" / u, h / u
-        if not os.path.lexists(dst):
+        if u in quick_same:
+            pl.same.append(u)
+        elif not os.path.lexists(dst):
             pl.added.append(u)
         elif not _same(src, dst):
             pl.changed.append(u)

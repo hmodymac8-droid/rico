@@ -39,6 +39,7 @@ DEFAULTS: dict = {
     },
     "hooks": {"enter": "", "exit": ""},       # shell scripts inside the archive (hooks/enter.sh), shown before they run
     "services": {"user": []},       # user systemd units turned on with this rice and off when leaving it
+    "sigs": {},                     # unit -> quick fingerprint (util.signature): unchanged units aren't unpacked
 }
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
@@ -80,6 +81,8 @@ def normalize(d: dict) -> dict:
     for p in m["needs"].get("flatpaks") or []:
         if not PKG_RE.match(p):
             raise RicoError(f"The rice lists an invalid Flatpak id: {p!r}.")
+    if not isinstance(m.get("sigs"), dict) or not all(isinstance(v, str) for v in m["sigs"].values()):
+        m["sigs"] = {}
     for h in ("enter", "exit"):
         v = m["hooks"].get(h) or ""
         if v and not (safe_rel(v) and v.startswith("hooks/")):
@@ -116,6 +119,7 @@ def dumps(m: dict) -> str:
     for table, values in m.items():
         out.append(f"[{table}]")
         for k, v in values.items():
-            out.append(f"{k} = {_value(v)}")
+            key = k if re.fullmatch(r"[A-Za-z0-9_-]+", k) else json.dumps(k, ensure_ascii=False)
+            out.append(f"{key} = {_value(v)}")
         out.append("")
     return "\n".join(out)

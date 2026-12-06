@@ -163,6 +163,28 @@ class TestCaptureAndSwitch(FakeHome):
         self.assertFalse(link.startswith("/"), link)
         self.assertEqual(link, "../BaseIcons/scalable/apps")
 
+    def test_unchanged_parts_are_not_unpacked(self):
+        self.kde_setup("Dark")
+        rico("save", "Dark")
+        self.write(".config/kwinrc", "[Plugins]\nchanged=true\n")
+        pl = engine.plan("dark", check_packages=False)
+        self.assertEqual(pl.changed, [".config/kwinrc"])
+        self.assertIn(".local/share/icons/MyIcons", pl.same)
+        self.assertFalse((pl.staged / "files/.local/share/icons/MyIcons").exists())
+        self.assertTrue((pl.staged / "files/.config/kwinrc").exists())
+        engine.discard_pending(pl.desk)
+
+    def test_hooks_survive_partial_unpacking(self):
+        self.kde_setup("Dark")
+        rico("save", "Dark", "--enter-hook", "echo entered > \"$HOME/entered\"")
+        self.kde_setup("Light")
+        rico("save", "Light")
+        code, out = rico("switch", "dark", "--yes")
+        self.assertEqual(code, 0, out)
+        self.assertIn("echo entered", out, "scripts are shown before they run")
+        engine.finish(notify=False)
+        self.assertTrue(self.exists("entered"))
+
     def test_dry_run_changes_nothing(self):
         self.kde_setup("Dark")
         rico("save", "Dark")

@@ -102,11 +102,12 @@ def add_bytes(tf: tarfile.TarFile, name: str, data: bytes, mode: int = 0o644) ->
 
 
 # ---------------------------------------------------------------------------------------------------------- extract
-def _checked(member: tarfile.TarInfo, dest: str) -> tarfile.TarInfo | None:
+def _checked(member: tarfile.TarInfo, dest: str, write: bool = True) -> tarfile.TarInfo | None:
+    """Check one entry. Name and type checks always run; the real-path check (tar_filter) only for entries that
+    will be written (`write`), since an entry that is skipped can't write anywhere."""
     name = member.name
-    if name == "rice.toml" or any(name.startswith(t) for t in TOP[1:]) or name.rstrip("/") in ("files", "hooks", "screenshots"):
-        pass
-    else:
+    if not (name == "rice.toml" or any(name.startswith(t) for t in TOP[1:])
+            or name.rstrip("/") in ("files", "hooks", "screenshots")):
         raise RicoError(f"The rice contains an unexpected entry {name!r}; Rico refuses to use it.")
     if not safe_rel(name.rstrip("/")):
         raise RicoError(f"The rice contains an unsafe path {name!r}; Rico refuses to use it.")
@@ -114,6 +115,8 @@ def _checked(member: tarfile.TarInfo, dest: str) -> tarfile.TarInfo | None:
         return None                                                         # devices, fifos: silently skipped
     if member.islnk() and not (safe_rel(member.linkname) and member.linkname.startswith("files/")):
         raise RicoError(f"The rice contains an unsafe link {name!r}; Rico refuses to use it.")
+    if not write:
+        return member
     try:
         # tar_filter: strips set-uid bits and refuses anything whose real path (after following links already
         # extracted) would end up outside `dest`. Symlinks themselves may point anywhere: they are just links.
@@ -122,15 +125,46 @@ def _checked(member: tarfile.TarInfo, dest: str) -> tarfile.TarInfo | None:
         raise RicoError(f"The rice contains an unsafe entry {name!r} ({e}); Rico refuses to use it.") from None
 
 
-def extract(path: Path, dest: Path) -> None:
-    """Unpack a whole rice into `dest` (a new, empty folder), checking every entry."""
+def extract(path: Path, dest: Path, units: set[str] | None = None) -> None:
+    """Unpack a rice into `dest` (a new, empty folder), checking every entry.
+
+    With `units`, only those parts of files/ are unpacked. Rico writes units in the manifest's order (settings first,
+    big themes last) and hooks / screenshots before files/, so reading stops as soon as everything wanted is out."""
+    from . import manifest as _manifest
     dest.mkdir(parents=True, exist_ok=True)
+    order: dict[str, int] = {}
+    last_needed, tail = -1, set()
     with open_read(path) as tf:
         first = True
         for member in tf:
-            if first and member.name != "rice.toml":
-                raise RicoError(f"{path.name} is not a rice file (it has no rice.toml at the start).")
-            first = False
-            ok = _checked(member, str(dest))
-            if ok is not None:
-                tf.extract(ok, dest, set_attrs=True, filter="fully_trusted")    # already checked above
+            name = member.name
+            if first:
+                if name != "rice.toml" or not member.isfile():
+                    raise RicoError(f"{path.name} is not a rice file (it has no rice.toml at the start).")
+                first = False
+                text = tf.extractfile(member).read()
+                (dest / "rice.toml").write_bytes(text)
+                if units is not None:
+                    m = _manifest.loads(text.decode("utf-8"))
+                    order = {u: i for i, u in enumerate(list(m["files"]["replace"]) + list(m["files"]["add"]))}
+                    last_needed = max((order[u] for u in units if u in order), default=-1)
+                    tail = {v for v in m["hooks"].values() if v} | ({m["rice"]["screenshot"]} - {""})
+                continue
+            unit_i = None
+            if units is not None and name.startswith("files/"):
+                parts = name[len("files/"):].rstrip("/").split("/")
+                for i in range(1, len(parts) + 1):
+                    u = "/".join(parts[:i])
+                    if u in order:
+                        unit_i = order[u]
+                        break
+                if unit_i is not None and unit_i > last_needed and not tail:
+                    break                                       # past the last wanted unit, nothing else to come
+                wanted = unit_i is not None and parts and "/".join(parts[:i]) in units
+            else:
+                wanted = True
+            ok = _checked(member, str(dest), write=wanted)
+            if ok is None or not wanted:
+                continue
+            tail.discard(name)
+            tf.extract(ok, dest, set_attrs=True, filter="fully_trusted")    # already checked above

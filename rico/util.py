@@ -171,3 +171,36 @@ def user_process_running(*names: str) -> bool:
         if run(["pgrep", "-u", uid, "-x", n], timeout=5).returncode == 0:
             return True
     return False
+
+
+def signature(h: Path, unit: str, skip=lambda rel: False) -> str:
+    """A quick fingerprint of a file or folder in the home folder: names, types, sizes, modification times (whole
+    seconds, as a .rice keeps them) and link targets; contents are not read. Equal fingerprints = nothing to unpack.
+    Links into the home folder count in their relative form, the way a rice stores them."""
+    import hashlib
+    hs, d = str(h), hashlib.blake2b(digest_size=16)
+    root = h / unit
+
+    def entry(path: str, rel: str) -> None:
+        if skip(rel):
+            return
+        st = os.lstat(path)
+        if os.path.islink(path):
+            t = os.readlink(path)
+            if t.startswith(hs + "/"):
+                t = os.path.relpath(t[len(hs) + 1:], os.path.dirname(rel) or ".")
+            d.update(f"L {rel} {t}\n".encode())
+        elif os.path.isdir(path):
+            d.update(f"D {rel}\n".encode())
+        elif os.path.isfile(path):
+            d.update(f"F {rel} {st.st_size} {int(st.st_mtime)}\n".encode())
+    if not os.path.lexists(root):
+        return ""
+    entry(str(root), unit)
+    if root.is_dir() and not root.is_symlink():
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames.sort()
+            reldir = os.path.relpath(dirpath, hs)
+            for n in sorted(dirnames + filenames):
+                entry(os.path.join(dirpath, n), f"{reldir}/{n}")
+    return d.hexdigest()

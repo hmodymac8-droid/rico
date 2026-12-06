@@ -208,8 +208,7 @@ status / repair / history / export / import / delete / doctor, offline apply thr
 Snapper snapshots, package checks (dnf, apt, pacman, zypper, xbps) and Flatpaks, automatic backups, tests.
 
 Known limits, next steps:
-- Switching unpacks the whole rice (≈30 s with large icon themes). Next: store a hash per unit in the manifest and skip
-  unpacking units that didn't change.
+- (done) Unchanged parts of a rice are recognised by a quick fingerprint and never unpacked: a preview takes ~1 s.
 - Automatic backups store every theme again. Next: share identical units between rice files.
 - `system.requires` is only checked, never installed.
 - Tested on Fedora 45 / Plasma 6.8 so far; Kubuntu and Arch VMs still to do.
