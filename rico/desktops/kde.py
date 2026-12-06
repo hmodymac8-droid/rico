@@ -42,6 +42,49 @@ MEDIA = {".png", ".jpg", ".jpeg", ".webp", ".avif", ".jxl", ".bmp", ".gif", ".sv
 MAX_REFERENCED = 300 * 1024 * 1024      # a referenced wallpaper file or folder bigger than this is left out
 HOOK_NAME = "rico-apply.sh"
 
+# Plain-language names, so people who never opened ~/.config understand what a switch changes.
+NAMES = {
+    ".config/kdeglobals": "Colours, fonts and icon theme",
+    ".config/kwinrc": "Window manager and effects",
+    ".config/kwinrulesrc": "Window rules",
+    ".config/kwinscriptsrc": "Window manager scripts",
+    ".config/plasma-org.kde.plasma.desktop-appletsrc": "Panels, widgets and wallpaper",
+    ".config/plasmashellrc": "Panel sizes and positions",
+    ".config/plasmarc": "Plasma style",
+    ".config/kcminputrc": "Mouse cursor",
+    ".config/kscreenlockerrc": "Lock screen",
+    ".config/ksplashrc": "Splash screen",
+    ".config/klaunchrc": "App launch feedback",
+    ".config/kglobalshortcutsrc": "Keyboard shortcuts",
+    ".config/khotkeysrc": "Custom shortcuts",
+    ".config/kdedefaults": "Global theme defaults",
+    ".config/Kvantum": "Kvantum app style",
+    ".config/qt5ct": "Qt app style (qt5ct)",
+    ".config/qt6ct": "Qt app style (qt6ct)",
+    ".config/konsolerc": "Terminal (Konsole) settings",
+    ".config/autostart": "Programs that start at login",
+    ".config/plasma-workspace/env": "Startup scripts",
+    ".config/plasma-workspace/shutdown": "Logout scripts",
+    ".config/xsettingsd/xsettingsd.conf": "Look of GTK apps",
+    ".config/gtkrc": "Look of GTK apps", ".config/gtkrc-2.0": "Look of GTK apps", ".gtkrc-2.0": "Look of GTK apps",
+}
+PREFIXES = [
+    (".local/share/icons/", "Icon or cursor theme"), (".icons/", "Icon or cursor theme"),
+    (".local/share/themes/", "GTK theme"), (".themes/", "GTK theme"),
+    (".local/share/color-schemes/", "Colour scheme"),
+    (".local/share/plasma/desktoptheme/", "Plasma style"),
+    (".local/share/plasma/look-and-feel/", "Global theme"),
+    (".local/share/plasma/plasmoids/", "Widget"),
+    (".local/share/plasma/wallpapers/", "Wallpaper plugin"),
+    (".local/share/plasma/shells/", "Plasma shell"),
+    (".local/share/aurorae/themes/", "Window decoration"),
+    (".local/share/konsole/", "Terminal profile"),
+    (".local/share/kwin/scripts/", "Window manager script"),
+    (".local/share/kwin/effects/", "Window effect"),
+    (".local/share/wallpapers/", "Wallpaper"),
+    (".local/share/fonts/", "Font"), (".fonts/", "Font"),
+]
+
 
 def _ini(path: Path, section: str, key: str) -> str:
     cp = configparser.ConfigParser(strict=False, interpolation=None, delimiters=("=",), comment_prefixes=("#", ";"))
@@ -171,6 +214,24 @@ class KDE(Desktop):
 
     def service_targets(self) -> list[str]:
         return ["graphical-session.target", "plasma-workspace.target", "plasma-core.target"]
+
+    def describe(self, unit: str) -> str:
+        if unit in NAMES:
+            return NAMES[unit]
+        if unit.startswith(".config/gtk-"):
+            return "Look of GTK apps (" + unit.split("/")[1] + ")"
+        for rc in ("breezerc", "darklyrc", "lightlyrc", "oxygenrc", "klassy"):
+            if unit == f".config/{rc}":
+                return f"Window and app style details ({rc.removesuffix('rc').capitalize()})"
+        for prefix, label in PREFIXES:
+            if unit.startswith(prefix):
+                name = unit[len(prefix):]
+                for ext in (".colors", ".profile", ".colorscheme", ".ttf", ".otf"):
+                    name = name.removesuffix(ext)
+                return f"{label}: {name}"
+        if unit.startswith(".config/") and unit.count("/") == 1:
+            return f"Settings of {unit.split('/')[1]}"
+        return "~/" + unit
 
 
 def _entries(h: Path, d: str, depth: int) -> list[str]:

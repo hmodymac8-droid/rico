@@ -49,6 +49,14 @@ class Desktop:
     def login_hook_path(self) -> Path | None:
         return None
 
+    def describe(self, unit: str) -> str:
+        """A plain-language name for a unit ('Icon theme: Papirus'); the path when there is none."""
+        return "~/" + unit
+
+    def describe_all(self, units) -> list[str]:
+        """Plain names for a list of units, each name once (three GTK files are one 'Look of GTK apps')."""
+        return list(dict.fromkeys(self.describe(u) for u in units))
+
     def service_targets(self) -> list[str]:
         """systemd user targets whose .wants folders hold this desktop's session services."""
         return ["graphical-session.target"]

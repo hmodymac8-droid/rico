@@ -77,7 +77,7 @@ def find(ref: str) -> Rice:
 # ---------------------------------------------------------------------------------------------------------- saving
 def capture(desk: Desktop, name: str, *, rice_id: str | None = None, extras: list[str] = (),
             services: list[str] | None = None, hooks: dict | None = None, base: dict | None = None,
-            auto: bool = False, screenshot: bool = True, description: str = "", author: str = "",
+            auto: bool = False, screenshot: bool | Path = True, description: str = "", author: str = "",
             dest: Path | None = None) -> Rice:
     """Save the current setup as a rice.
 
@@ -120,7 +120,8 @@ def capture(desk: Desktop, name: str, *, rice_id: str | None = None, extras: lis
             m["hooks"][which] = f"hooks/{which}.sh"
         elif base and base.get("hooks", {}).get(which) and (hooks or {}).get(which) is None:
             m["hooks"][which] = base["hooks"][which]        # copied from the old file below
-    shot = _screenshot(desk) if screenshot else None
+    # screenshot: True = take one now, False = none, a Path = use this picture (taken earlier, deleted after saving)
+    shot = screenshot if isinstance(screenshot, Path) else (take_screenshot(desk) if screenshot else None)
     if shot:
         m["rice"]["screenshot"] = "screenshots/desktop.png"
     manifest.normalize(m)
@@ -194,7 +195,7 @@ def detect_services(desk: Desktop) -> list[str]:
     return sorted(set(out))
 
 
-def _screenshot(desk: Desktop) -> Path | None:
+def take_screenshot(desk: Desktop) -> Path | None:
     if os.environ.get("RICO_NO_SCREENSHOT") or not desk.running() or not shutil.which("spectacle"):
         return None
     out = rices_dir() / f".shot-{os.getpid()}.png"

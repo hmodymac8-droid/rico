@@ -122,12 +122,15 @@ def cmd_show(a) -> int:
 
 def _preview(pl: engine.Plan) -> bool:
     """Print what the switch will do; returns True when it needs something the user must know about."""
-    say(f"\n{BOLD}Switching to {pl.rice.name}{RESET}" + (f"  {DIM}(from {pl.cur.name}){RESET}" if pl.cur else ""))
+    if pl.cur and pl.cur.id == pl.rice.id:
+        say(f"\n{BOLD}Re-applying {pl.rice.name}{RESET}  {DIM}(puts back anything that changed since you saved it){RESET}")
+    else:
+        say(f"\n{BOLD}Switching to {pl.rice.name}{RESET}" + (f"  {DIM}(from {pl.cur.name}){RESET}" if pl.cur else ""))
     if not (pl.changed or pl.added or pl.aside or pl.services_on or pl.services_off):
         say("  It matches your current setup already: nothing would change.")
-    _list(f"{len(pl.changed)} settings / themes will change:", pl.changed)
-    _list(f"{len(pl.added)} will be added:", pl.added)
-    _list(f"{len(pl.aside)} will be put aside (they come back when you switch back or undo):", pl.aside)
+    _list(f"{len(pl.changed)} settings / themes will change:", pl.desk.describe_all(pl.changed))
+    _list(f"{len(pl.added)} will be added:", pl.desk.describe_all(pl.added))
+    _list(f"{len(pl.aside)} will be put aside (they come back when you switch back or undo):", pl.desk.describe_all(pl.aside))
     _list("Programs that will no longer start at login:", pl.startup_off, color=YELLOW)
     _list("Programs that will start at login:", pl.startup_on)
     _list("Background services turned off:", pl.services_off)
@@ -326,6 +329,15 @@ def cmd_doctor(a) -> int:
     return 0
 
 
+def cmd_gui(a) -> int:
+    try:
+        from .gui.app import main as gui_main
+    except ImportError:
+        raise RicoError("The Rico window needs PySide6 (Qt for Python). Install it: on Fedora 'python3-pyside6', "
+                        "on Debian / Ubuntu 'python3-pyside6.qtquick', on Arch 'pyside6'.") from None
+    return gui_main()
+
+
 # ---------------------------------------------------------------------------------------------------------- internal
 def cmd_login_apply(a) -> int:
     log = state_dir() / "login.log"
@@ -399,6 +411,7 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("-y", "--yes", action="store_true")
     s.set_defaults(fn=cmd_delete)
     sub.add_parser("doctor", help="check your system and explain problems").set_defaults(fn=cmd_doctor)
+    sub.add_parser("gui", help="open the Rico window").set_defaults(fn=cmd_gui)
     sub.add_parser("login-apply", help=argparse.SUPPRESS).set_defaults(fn=cmd_login_apply)
     sub.add_parser("finish", help=argparse.SUPPRESS).set_defaults(fn=cmd_finish)
     return p

@@ -13,7 +13,19 @@ cd rico
 
 This installs Rico for your user only, so no password is needed. To remove Rico: `./install.sh --uninstall`. Your saved rices are kept.
 
-## The basics
+## The Rico window
+
+Open **Rico** from your app launcher, or type `rico gui`.
+
+- **Save current setup** keeps how your desktop looks now. Later you can update it, or save it as a new rice. Rico takes a screenshot for the card.
+- **Switch** on a card shows what will change, in plain words, and asks before doing anything.
+- **Undo last switch** goes back to how things were before the last switch.
+- **Import…** adds a `.rice` file someone shared. The **⋮** menu on a card shares (exports) or deletes it.
+- **Show automatic backups** lists the setups Rico saved before each switch. You can switch back to any of them.
+
+The window needs PySide6: `python3-pyside6` on Fedora, `python3-pyside6.qtquick` on Debian / Ubuntu, `pyside6` on Arch. The `rico` command works without it.
+
+## The basics (command line)
 
 | You want to… | Type |
 |---|---|

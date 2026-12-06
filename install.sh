@@ -5,12 +5,13 @@
 set -eu
 APP="${XDG_DATA_HOME:-$HOME/.local/share}/rico/app"
 BIN="$HOME/.local/bin/rico"
+DESKTOP="${XDG_DATA_HOME:-$HOME/.local/share}/applications/rico.desktop"
 cd "$(dirname "$0")"
 
 if [ "$(id -u)" = 0 ]; then echo "Run this as yourself, not with sudo."; exit 1; fi
 
 if [ "${1:-}" = "--uninstall" ]; then
-    rm -rf "$APP" "$BIN"
+    rm -rf "$APP" "$BIN" "$DESKTOP"
     echo "Rico removed. Your rices are still in ${XDG_DATA_HOME:-$HOME/.local/share}/rico/rices."
     exit 0
 fi
@@ -30,6 +31,19 @@ cat > "$BIN" <<LAUNCH
 PYTHONPATH="$APP" exec "$PY" -P -m rico "\$@"
 LAUNCH
 chmod 755 "$BIN"
+mkdir -p "$(dirname "$DESKTOP")"
+cat > "$DESKTOP" <<ENTRY
+[Desktop Entry]
+Type=Application
+Name=Rico
+GenericName=Desktop Setups
+Comment=Save, switch and undo whole desktop setups (rices)
+Exec=$BIN gui
+Icon=preferences-desktop-theme-global
+Categories=Settings;DesktopSettings;Qt;
+Keywords=rice;theme;dotfiles;setup;look;
+ENTRY
+"$PY" -c 'import PySide6' 2>/dev/null || echo "Note: the Rico window needs PySide6 (Fedora: python3-pyside6, Debian/Ubuntu: python3-pyside6.qtquick, Arch: pyside6). The rico command works without it."
 echo "Rico $("$BIN" --version | cut -d' ' -f2) installed: $BIN"
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "Add ~/.local/bin to your PATH to use the 'rico' command.";; esac
 echo "Start with:  rico save \"My setup\""

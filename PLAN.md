@@ -212,3 +212,12 @@ Known limits, next steps:
 - Automatic backups store every theme again. Next: share identical units between rice files.
 - `system.requires` is only checked, never installed.
 - Tested on Fedora 45 / Plasma 6.8 so far; Kubuntu and Arch VMs still to do.
+
+## 8. Phase 2 status (2026-12-06)
+Done: the Rico window (PySide6 + Qt Quick, KDE's control style when installed, otherwise Fusion; it follows the active
+theme): gallery with screenshots, first-start welcome, save / update with extra folders, switch preview in plain words
+(KDE settings files get plain names), undo, cancel / log out banner, details, import / export / delete, help,
+automatic backups toggle, app launcher entry. Backend tested offscreen.
+
+Still to do from phase 2: built-in guides with pictures, a first-start check of the system (snapshots, etc.) shown in
+the window (`rico doctor` has it), translations.
