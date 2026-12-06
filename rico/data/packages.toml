@@ -1,0 +1,42 @@
+# Generic package name -> the name on each distribution, when it differs.
+# A name that isn't listed here is used as-is everywhere. "" means: not packaged on that distribution.
+# Keys: dnf (Fedora), apt (Debian / Ubuntu), pacman (Arch), zypper (openSUSE), xbps (Void).
+
+[kvantum]
+dnf = "kvantum"
+apt = "qt6-style-kvantum"
+pacman = "kvantum"
+zypper = "kvantum-qt6"
+xbps = "kvantum"
+
+[papirus-icon-theme]
+dnf = "papirus-icon-theme"
+apt = "papirus-icon-theme"
+pacman = "papirus-icon-theme"
+zypper = "papirus-icon-theme"
+xbps = "papirus-icon-theme"
+
+[qt6ct]
+apt = "qt6ct"
+pacman = "qt6ct"
+zypper = "qt6ct"
+
+[fastfetch]
+apt = "fastfetch"
+
+[nerd-fonts-jetbrains-mono]
+dnf = "jetbrains-mono-fonts-all"
+apt = "fonts-jetbrains-mono"
+pacman = "ttf-jetbrains-mono-nerd"
+zypper = "jetbrains-mono-fonts"
+xbps = "font-jetbrains-mono"
+
+[inter-font]
+dnf = "rsms-inter-fonts"
+apt = "fonts-inter"
+pacman = "inter-font"
+zypper = "inter-fonts"
+xbps = "font-inter"
+
+[kde-cli-tools]
+pacman = "kde-cli-tools"

@@ -200,3 +200,16 @@ user's own key; the user chooses on first use, with a plain explanation of the d
 | Badly written install scripts | Never run silently; run inside a snapshot when importing |
 | Users without btrfs | Fallback: Rico's own config backup is always taken |
 | Partial switch (power loss, crash) | Transaction log; resume or roll back at next start |
+
+## 7. Phase 1 status (2026-12-06)
+Done: `.rice` format (strict, safe extraction), KDE capture (settings, used icon / cursor / GTK themes with their
+inherited and linked themes, referenced wallpapers, session services), save / list / show / switch / undo / cancel /
+status / repair / history / export / import / delete / doctor, offline apply through a Plasma env script with rollback,
+Snapper snapshots, package checks (dnf, apt, pacman, zypper, xbps) and Flatpaks, automatic backups, tests.
+
+Known limits, next steps:
+- Switching unpacks the whole rice (≈30 s with large icon themes). Next: store a hash per unit in the manifest and skip
+  unpacking units that didn't change.
+- Automatic backups store every theme again. Next: share identical units between rice files.
+- `system.requires` is only checked, never installed.
+- Tested on Fedora 45 / Plasma 6.8 so far; Kubuntu and Arch VMs still to do.

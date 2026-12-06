@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rico"
+dynamic = ["version"]
+description = "Save, try, switch and undo whole Linux desktop setups (rices) safely"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+rico = "rico.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/hmodymac8-droid/rico"
+
+[tool.setuptools.dynamic]
+version = { attr = "rico.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["rico*"]
+
+[tool.setuptools.package-data]
+"rico.data" = ["*.toml"]
