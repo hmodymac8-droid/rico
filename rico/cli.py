@@ -128,9 +128,10 @@ def _preview(pl: engine.Plan) -> bool:
         say(f"\n{BOLD}Switching to {pl.rice.name}{RESET}" + (f"  {DIM}(from {pl.cur.name}){RESET}" if pl.cur else ""))
     if not (pl.changed or pl.added or pl.aside or pl.services_on or pl.services_off):
         say("  It matches your current setup already: nothing would change.")
-    _list(f"{len(pl.changed)} settings / themes will change:", pl.desk.describe_all(pl.changed))
-    _list(f"{len(pl.added)} will be added:", pl.desk.describe_all(pl.added))
-    _list(f"{len(pl.aside)} will be put aside (they come back when you switch back or undo):", pl.desk.describe_all(pl.aside))
+    changed, added, aside = (pl.desk.describe_all(x) for x in (pl.changed, pl.added, pl.aside))
+    _list(f"{len(changed)} settings / themes will change:", changed)
+    _list(f"{len(added)} will be added:", added)
+    _list(f"{len(aside)} will be put aside (they come back when you switch back or undo):", aside)
     _list("Programs that will no longer start at login:", pl.startup_off, color=YELLOW)
     _list("Programs that will start at login:", pl.startup_on)
     _list("Background services turned off:", pl.services_off)
